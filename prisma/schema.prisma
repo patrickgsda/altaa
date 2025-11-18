@@ -1,0 +1,94 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================
+// USER MODEL
+// ============================================
+model User {
+  id              String       @id @default(uuid())
+  email           String       @unique
+  passwordHash    String
+  name            String?
+  activeCompanyId String?
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  // Relations
+  memberships Membership[]
+  invites     Invite[]     @relation("InvitedBy")
+
+  @@map("User")
+}
+
+// ============================================
+// COMPANY MODEL
+// ============================================
+model Company {
+  id        String   @id @default(uuid())
+  name      String
+  logoUrl   String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  memberships Membership[]
+  invites     Invite[]
+
+  @@map("Company")
+}
+
+// ============================================
+// MEMBERSHIP MODEL (User <-> Company)
+// ============================================
+model Membership {
+  id        String   @id @default(uuid())
+  userId    String
+  companyId String
+  role      Role     @default(MEMBER)
+  joinedAt  DateTime @default(now())
+
+  // Relations
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, companyId])
+  @@map("Membership")
+}
+
+// ============================================
+// INVITE MODEL
+// ============================================
+model Invite {
+  id          String    @id @default(uuid())
+  token       String    @unique
+  email       String
+  companyId   String
+  invitedById String
+  expiresAt   DateTime
+  acceptedAt  DateTime?
+  createdAt   DateTime  @default(now())
+
+  // Relations
+  company   Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  invitedBy User    @relation("InvitedBy", fields: [invitedById], references: [id], onDelete: Cascade)
+
+  @@map("Invite")
+}
+
+// ============================================
+// ENUMS
+// ============================================
+enum Role {
+  OWNER
+  ADMIN
+  MEMBER
+}
